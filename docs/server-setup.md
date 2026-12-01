@@ -192,3 +192,52 @@ sudo ufw status numbered
 | Публикуемые порты и адреса | `127.0.0.1:5000` (приложение), порт `5432` не публикуется |
 | Именованные тома | `app_db_data` |
 | Конфигурация прокси | `location /app/` в `/etc/nginx/sites-available/devops-site` |
+
+## 10. Ansible
+
+Проект находится в каталоге `ansible/`. Управляющий узел — Ubuntu в WSL.
+Рабочая копия находится в домашнем каталоге WSL. Управляемый узел —
+`devops-vm` с Ubuntu Server 24.04 amd64. Ansible подключается к Host-only
+адресу VM по SSH на порт 22.
+
+| Inventory | Учётная запись | Подключение |
+|---|---|---|
+| `inventory/bootstrap.ini` | `student` | Пароль SSH и sudo вводятся при первичном запуске |
+| `inventory/prod.ini` | `devops` | SSH-ключ `~/.ssh/devops_vm` и sudo без запроса пароля |
+
+| Роль | Ответственность |
+|---|---|
+| `base` | Проверяет платформу, устанавливает зависимости и Docker Engine из официального репозитория |
+| `ssh` | Создаёт `devops`, устанавливает открытый ключ, настраивает sudo, SSH и UFW |
+| `nginx` | Настраивает reverse proxy на порту 80, отключает стандартный сайт, проверяет конфигурацию перед reload |
+| `app` | Загружает образ по SHA, запускает контейнер и проверяет `/health` |
+
+Образ — `ghcr.io/vibezmey/devops-ci-app`, тег —
+`11f373e775967af6be94cd9a8f69b632bfcbe189`. Контейнер слушает порт
+`5000`, опубликованный на `127.0.0.1:5000` виртуальной машины. Nginx
+принимает запросы на порту `80`. Внешняя проверка выполняется по адресу
+`http://<Host-only-IP-VM>/health`.
+
+Из корня репозитория установите коллекции и перейдите в каталог проекта:
+
+```bash
+ansible-galaxy collection install -r ansible/requirements.yml
+cd ansible
+```
+
+Первичный запуск:
+
+```bash
+ansible-playbook -i inventory/bootstrap.ini site.yml --ask-pass --ask-become-pass
+```
+
+Последующие запуски и аудит:
+
+```bash
+ansible-playbook site.yml
+ansible-playbook verify.yml
+```
+
+Повторный `site.yml` при совпадении состояния с конфигурацией завершается
+с `changed=0`. Плейбук `verify.yml` проверяет эффективную конфигурацию SSH,
+состояние контейнера и HTTP-ответ приложения без изменения состояния VM.

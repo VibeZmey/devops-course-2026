@@ -1,0 +1,6 @@
+---
+app_image: "ghcr.io/vibezmey/devops-ci-app"
+app_tag: "11f373e775967af6be94cd9a8f69b632bfcbe189"
+app_container_name: "devops-ci-app"
+app_host_port: 5000
+app_internal_port: 5000
